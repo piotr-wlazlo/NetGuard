@@ -13,9 +13,12 @@
     "report": "playwright show-report",
     "codegen": "tsx scripts/codegen.ts",
     "typecheck": "tsc --noEmit",
-    "stack": "tsx scripts/codegen.ts --stack-only"
+    "stack": "tsx scripts/codegen.ts --stack-only",
+    "bdd": "node --import tsx node_modules/@cucumber/cucumber/bin/cucumber.js --config features/cucumber.mjs",
+    "bdd:dry": "npm run bdd -- --dry-run"
   },
   "devDependencies": {
+    "@cucumber/cucumber": "^13.3.0",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
     "tsx": "^4.23.15",
