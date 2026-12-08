@@ -5,8 +5,8 @@ Funkcja: ST-05 Bezpieczeństwo REST API i walidacja danych wejściowych
   chcę, żeby API odrzucało niepoprawne i złośliwe dane kodami 4xx, nigdy błędem 500,
   aby atakujący nie mógł uszkodzić bazy ani zmienić działania detekcji.
 
-  API NetGuard nie ma uwierzytelniania, ról (RBAC) ani limitu żądań. Kroki 1, 2 i 5 scenariusza ST-05
-  (oczekiwane 403 i 429) nie mają więc czego sprawdzić; raport opisuje to jako niespełnione wymaganie 12.6.
+  API wymaga logowania, ma role admin i operator oraz limit żądań. Ta suita działa jako admin i sprawdza walidację;
+  kroków 1, 2 i 5 scenariusza ST-05 (oczekiwane 403 i 429) jeszcze nie obejmuje (są w tests/test_security.py).
 
   Założenia:
     Zakładając, że baza alertów jest pusta

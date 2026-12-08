@@ -2,6 +2,7 @@ import { AfterAll, Before, BeforeAll, setDefaultTimeout } from '@cucumber/cucumb
 import { request } from '@playwright/test'
 import type { APIRequestContext } from '@playwright/test'
 
+import { login } from '../../support/auth'
 import { BddApi } from './api'
 import { BASE_URL, startStack } from './stack-runner'
 import type { NetGuardWorld } from './world'
@@ -19,7 +20,9 @@ let http: APIRequestContext | undefined
 
 BeforeAll({ timeout: 120_000 }, async function () {
   stopStack = await startStack()
-  http = await request.newContext({ baseURL: BASE_URL })
+  // API wymaga zalogowania: cała suita działa jako administrator
+  const { token } = await login(BASE_URL)
+  http = await request.newContext({ baseURL: BASE_URL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } })
   await new BddApi(http).health()
 })
 

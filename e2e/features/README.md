@@ -20,6 +20,9 @@ npm run bdd -- --tags "@ST-01 or @ST-06"        # wyrażenia logiczne na tagach
 npm run bdd -- --name "TC_BDD_08"                  # po nazwie scenariusza
 ```
 
+API wymaga logowania: suita loguje się sama jako `admin` (`e2e/support/auth.ts`, hasło z `NETGUARD_ADMIN_PASSWORD`
+albo domyślne).
+
 Pliki tworzone przez przebieg (żaden nie trafia do repozytorium):
 
 | Plik | Zawartość |
