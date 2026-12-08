@@ -1,5 +1,7 @@
+import logging
 from datetime import datetime, timezone
-from typing import Iterable, Optional
+from time import monotonic
+from typing import Iterable, Iterator, Optional
 from sqlmodel import Session, delete, select
 
 from netguard.detection.config import DEFAULT_PARAMETERS, seed_default_config
@@ -10,16 +12,24 @@ from netguard.services.errors import InvalidConfigError
 from netguard.model.network_flow import NetworkFlow
 
 
+log = logging.getLogger(__name__)
+
+
 class DetectionService:
     def detect(
         self, session: Session, packets: Iterable[dict], method: str = "rules"
     ) -> list[Detection]:
+        return [d for batch in self.detect_batches(session, packets, method) for d in batch]
+
+    def detect_batches(
+        self, session: Session, packets: Iterable[dict], method: str = "rules"
+    ) -> Iterator[list[Detection]]:
         seed_default_config(session)
         try:
             strategy = build_strategy(method, session)
         except ValueError as error:
             raise InvalidConfigError(str(error)) from error
-        return list(DetectionEngine(strategy, session).detect(packets))
+        return DetectionEngine(strategy, session).detect_batches(packets)
 
     def get_config(self, session: Session) -> list[DetectionConfig]:
         seed_default_config(session)
@@ -48,11 +58,13 @@ class DetectionService:
                 row = rows[(method, name)]
                 row.parameter_value, row.updated_at = str(value), now
         session.commit()
+        log.info("detection config changed: %s", normalized)
         return self.get_config(session)
 
     def reset(self, session: Session) -> list[DetectionConfig]:
         session.exec(delete(DetectionConfig))
         session.commit()
+        log.info("detection config reset to defaults")
         return self.get_config(session)
 
     def detect_flows(
@@ -70,6 +82,7 @@ class DetectionService:
         except ValueError as error:
             raise InvalidConfigError(str(error)) from error
 
+        started = monotonic()
         session.add_all(flows)
         session.flush()
 
@@ -77,5 +90,7 @@ class DetectionService:
 
         session.add_all(detections)
         session.commit()
+        log.info("flows analysis: method=%s flows=%d detections=%d in %d ms", method, len(flows),
+                 len(detections), (monotonic() - started) * 1000)
 
         return detections

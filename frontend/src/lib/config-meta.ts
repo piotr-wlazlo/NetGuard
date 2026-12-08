@@ -12,6 +12,10 @@ export const PARAM_META: Record<string, ParamMeta> = {
     hint: 'Ile flow jest analizowanych naraz i zapisywanych w bazie jedną transakcją.',
     integer: true,
   },
+  time_window_seconds: {
+    label: 'Okno czasowe (s)',
+    hint: 'Progi liczone są w przesuwanym oknie tej długości. Zdarzenia oddalone w czasie bardziej niż okno się nie sumują.',
+  },
   small_flow_packets: {
     label: 'Maks. liczba pakietów „małego” flow',
     hint: 'Do wykrywania skanowania portów liczą się tylko flow o tylu pakietach lub mniej.',

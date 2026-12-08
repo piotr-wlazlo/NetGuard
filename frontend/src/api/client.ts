@@ -1,3 +1,5 @@
+import { getSession, setSession } from './session'
+
 const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '')
 
 /** Błąd zwrócony przez API (lub brak połączenia, wtedy status = 0). */
@@ -51,12 +53,17 @@ interface RequestOptions {
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', json, form, signal } = options
 
+  const token = getSession()?.token
+  const headers: Record<string, string> = {}
+  if (json !== undefined) headers['Content-Type'] = 'application/json'
+  if (token) headers.Authorization = `Bearer ${token}`
+
   let response: Response
   try {
     response = await fetch(`${BASE}${path}`, {
       method,
       signal,
-      headers: json === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers: Object.keys(headers).length ? headers : undefined,
       body: form ?? (json === undefined ? undefined : JSON.stringify(json)),
     })
   } catch (error) {
@@ -77,6 +84,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
 
   if (!response.ok) {
+    // token wygasł albo został unieważniony: wracamy do ekranu logowania
+    if (response.status === 401 && token) setSession(null)
     const parsed = parseErrorDetail(body)
     throw new ApiError(
       response.status,

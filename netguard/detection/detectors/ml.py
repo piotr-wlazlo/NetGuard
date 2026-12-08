@@ -23,7 +23,7 @@ class IsolationForestDetector:
 
         from sklearn.ensemble import IsolationForest
 
-        stats = FlowBatchStats(context or flows, int(self.params.get("small_flow_packets", 3)))
+        stats = FlowBatchStats.from_params(flows, self.params, context)
         rows = feature_matrix(flows, stats)
         threshold = self.params["ml_score_threshold"]
         model = self.model or IsolationForest(n_estimators=100, random_state=0).fit(rows)

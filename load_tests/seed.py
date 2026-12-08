@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
+from auth import bearer
 from traffic import brute_force_flows, random_attacker
 
 PER_REQUEST = 50
@@ -21,11 +22,12 @@ args = parser.parse_args()
 start = datetime.now(timezone.utc) - timedelta(hours=1)
 created = 0
 t0 = time.perf_counter()
+headers = bearer(args.host)
 while created < args.alerts:
     flows = []
     for i in range(PER_REQUEST):
         flows += brute_force_flows(20, start, attacker=random_attacker(), target=f"192.168.{40 + i // 250}.{i % 250 + 2}")
-    r = requests.post(f"{args.host}/api/v1/analysis/flows?method=rules", json={"flows": flows}, timeout=120)
+    r = requests.post(f"{args.host}/api/v1/analysis/flows?method=rules", json={"flows": flows}, headers=headers, timeout=120)
     r.raise_for_status()
     created += r.json()["alert_count"]
     print(f"utworzono {created}/{args.alerts} alertów")

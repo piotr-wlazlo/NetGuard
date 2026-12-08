@@ -14,7 +14,7 @@ class RulesDetector:
     def detect_anomalies(
         self, flows: Sequence[NetworkFlow], context: Sequence[NetworkFlow] | None = None
     ) -> list[Detection]:
-        stats = FlowBatchStats(context or flows, int(self.params.get("small_flow_packets", 3)))
+        stats = FlowBatchStats.from_params(flows, self.params, context)
         detections = []
         for flow in flows:
             result = stats.classify(flow, self.params)
@@ -29,7 +29,7 @@ class RulesDetector:
                     anomaly_type,
                     confidence,
                     f"[rules] {anomaly_type.value}: {flow.source_ip} -> {flow.destination_ip} "
-                    f"(above threshold x{ratio:.2f})",
+                    f"(above threshold x{ratio:.2f} in {stats.window_seconds:g} s window)",
                 )
             )
         return detections

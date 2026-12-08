@@ -197,6 +197,52 @@ textarea {
 .version {
   opacity: 0.85;
 }
+.account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.logout {
+  padding: 3px 10px;
+  border: 1.5px solid var(--on-red);
+  background: none;
+  color: var(--on-red);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.logout:hover {
+  background: var(--on-red);
+  color: var(--red-strong);
+}
+
+/* Logowanie: cały ekran w czerwieni, karta pośrodku. */
+.login {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 24px 16px;
+  background: var(--red);
+}
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--on-red);
+}
+.login-card {
+  width: 100%;
+  max-width: 380px;
+}
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
 
 .main {
   min-width: 0;

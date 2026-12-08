@@ -18,6 +18,9 @@ i baza rośnie w trakcie testu, tak jak w działającym systemie.
 
 System musi działać: `docker compose up --build -d`.
 
+Testy logują się jako `operator` (hasło z `NETGUARD_OPERATOR_PASSWORD`). Limit 3000 żądań na minutę z jednego
+adresu obejmuje cały kontener Locusta; do testów przeciążeniowych uruchom system z `NETGUARD_RATE_LIMIT=0`.
+
 1. Zasilenie bazy alertami (opcjonalnie, żeby lista alertów nie była pusta):
    ```bash
    docker compose --profile loadtest run --rm --entrypoint python locust seed.py --host http://frontend --alerts 2000

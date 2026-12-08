@@ -47,7 +47,7 @@ def read_packets(client, stream_name, wait_timeout=30):
 
         streams = client.xread(
             streams={stream_name: last_id},
-            count=100,
+            count=1000,
             block=block_time
         )
 

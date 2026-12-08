@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { useConfig, useResetConfig, useUpdateConfig } from '../api/hooks'
+import { useIsAdmin } from '../api/session'
 import type { ConfigUpdate } from '../api/types'
 import { TypeTag } from '../components/Badges'
 import { ConfirmDialog } from '../components/Dialog'
@@ -22,6 +23,7 @@ export function Settings() {
   const update = useUpdateConfig()
   const reset = useResetConfig()
   const toast = useToast()
+  const isAdmin = useIsAdmin()
 
   const [edits, setEdits] = useState<Edits>({})
   const [confirmingReset, setConfirmingReset] = useState(false)
@@ -86,13 +88,20 @@ export function Settings() {
           <button
             type="button"
             className="btn btn-danger btn-sm"
-            disabled={!config.data || reset.isPending}
+            disabled={!isAdmin || !config.data || reset.isPending}
             onClick={() => setConfirmingReset(true)}
           >
             Przywróć domyślne
           </button>
         </div>
       </header>
+
+      {!isAdmin && (
+        <div className="notice" data-tone="warning">
+          <Icon name="alert" size={18} />
+          <div>Zmiana konfiguracji wymaga roli administratora. Wartości możesz tylko przeglądać.</div>
+        </div>
+      )}
 
       {config.isPending ? (
         <div className="card">
@@ -134,6 +143,7 @@ export function Settings() {
                           inputMode="decimal"
                           autoComplete="off"
                           value={value}
+                          readOnly={!isAdmin}
                           aria-invalid={error !== undefined}
                           aria-describedby={`${id}-hint`}
                           onChange={(event) => setEdits((current) => ({ ...current, [key]: event.target.value }))}

@@ -10,17 +10,33 @@ Uruchomienie: zobacz load_tests/README.md
 import random
 import time
 
-from locust import HttpUser, between, task
+from locust import HttpUser, between, events, task
 
+from auth import bearer
 from traffic import mixed_batch, pcap_bytes
 
+HEADERS: dict[str, str] = {}
 
-class DashboardViewer(HttpUser):
+
+@events.test_start.add_listener
+def log_in(environment, **_):
+    HEADERS.update(bearer(environment.host))
+
+
+class ApiUser(HttpUser):
+    abstract = True
+
+    def on_start(self):
+        self.client.headers.update(HEADERS)
+
+
+class DashboardViewer(ApiUser):
     weight = 6
     wait_time = between(2, 5)
     alert_ids: list[int] = []
 
     def on_start(self):
+        super().on_start()
         self.client.get("/health")
 
     @task(5)
@@ -46,7 +62,7 @@ class DashboardViewer(HttpUser):
         self.client.get("/health", name="GET /health")
 
 
-class Analyst(HttpUser):
+class Analyst(ApiUser):
     weight = 2
     wait_time = between(3, 8)
 
@@ -71,7 +87,7 @@ class Analyst(HttpUser):
         self.analyze(1000, "ml")
 
 
-class PcapUploader(HttpUser):
+class PcapUploader(ApiUser):
     weight = 1
     wait_time = between(10, 20)
     POLL_SECONDS = 0.25

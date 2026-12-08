@@ -154,3 +154,17 @@ def test_get_and_delete(session):
         service.get(session, alert.id)
     with pytest.raises(LookupError):
         service.delete(session, alert.id)
+
+
+def test_later_batches_of_one_import_extend_the_alert(session):
+    detection = DetectionService()
+    detection.replace_parameters(session, {"common": {"batch_size": 50, "port_scan_min_ports": 40}})
+    service = AlertService()
+    running: dict = {}
+
+    created = [len(service.generate(session, batch, running))
+               for batch in detection.detect_batches(session, scan_packets())]
+
+    assert created == [1, 0, 0]
+    [alert] = service.list(session)
+    assert alert.description.startswith("150 flows")

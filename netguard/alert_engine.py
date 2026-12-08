@@ -25,6 +25,24 @@ def group_key_for(detection: Detection, flow: NetworkFlow) -> str:
     return f"{detection.anomaly_type}|{source}|{flow.destination_ip}"
 
 
+def group_pairs(
+    pairs: Iterable[tuple[Detection, NetworkFlow]],
+) -> dict[str, list[tuple[Detection, NetworkFlow]]]:
+    groups: dict[str, list[tuple[Detection, NetworkFlow]]] = defaultdict(list)
+    for detection, flow in pairs:
+        groups[group_key_for(detection, flow)].append((detection, flow))
+    return groups
+
+
+def strongest(members: list[tuple[Detection, NetworkFlow]]) -> tuple[Detection, NetworkFlow]:
+    return max(members, key=lambda pair: pair[0].confidence or 0.0)
+
+
+def describe(flow_count: int, top: Detection) -> str:
+    confidence = top.confidence or 0.0
+    return f"{flow_count} flows, {top.explanation}, confidence {confidence_label(confidence)} ({confidence:.2f})"
+
+
 def build_alerts(
     pairs: Iterable[tuple[Detection, NetworkFlow]],
     open_group_keys: set[str],
@@ -33,26 +51,19 @@ def build_alerts(
 
     Groups that already have an open alert are skipped.
     """
-    groups: dict[str, list[tuple[Detection, NetworkFlow]]] = defaultdict(list)
-    for detection, flow in pairs:
-        groups[group_key_for(detection, flow)].append((detection, flow))
-
+    groups = group_pairs(pairs)
     now = datetime.now(timezone.utc)
     alerts = []
     for group_key, members in groups.items():
         if group_key in open_group_keys:
             continue
-        top, flow = max(members, key=lambda pair: pair[0].confidence or 0.0)
-        confidence = top.confidence or 0.0
+        top, flow = strongest(members)
         source = "multiple sources" if top.anomaly_type in DISTRIBUTED_TYPES else flow.source_ip
         alerts.append(Alert(
             detection_id=top.id,
             group_key=group_key,
             title=f"{top.anomaly_type} {source} → {flow.destination_ip}",
-            description=(
-                f"{len(members)} flows, {top.explanation}, "
-                f"confidence {confidence_label(confidence)} ({confidence:.2f})"
-            ),
+            description=describe(len(members), top),
             priority=top.severity,
             status="NEW",
             created_at=now,

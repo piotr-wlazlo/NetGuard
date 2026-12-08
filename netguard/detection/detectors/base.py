@@ -1,5 +1,6 @@
 from collections import defaultdict
 from typing import Protocol, Sequence
+from netguard.detection.windows import window_peaks
 from netguard.domain import AnomalyType, Severity
 from netguard.model.detection import Detection
 from netguard.model.network_flow import NetworkFlow
@@ -11,39 +12,93 @@ class DetectionStrategy(Protocol):
 
     def detect_anomalies(self, flows: Sequence[NetworkFlow]) -> list[Detection]: ...
 
-class FlowBatchStats:
-    def __init__(self, flows: Sequence[NetworkFlow], small_flow_packets: int = 3):
-        self.small_flow_packets = small_flow_packets
-        self.pair_ports: dict[tuple[str, str], set[int]] = defaultdict(set)
-        self.service_attempts: dict[tuple[str, str, int], int] = defaultdict(int)
-        self.dst_sources: dict[str, set[str]] = defaultdict(set)
+DEFAULT_WINDOW_SECONDS = 60.0
 
+
+class FlowBatchStats:
+    """Statystyki partii flow liczone w przesuwanym oknie czasowym (po `start_time`).
+
+    Dla każdego flow: ile różnych portów celu, prób na tę samą usługę i różnych źródeł
+    przypadło na jedno okno, w którym ten flow się znalazł.
+    """
+
+    def __init__(
+        self,
+        flows: Sequence[NetworkFlow],
+        small_flow_packets: int = 3,
+        window_seconds: float = DEFAULT_WINDOW_SECONDS,
+    ):
+        self.small_flow_packets = small_flow_packets
+        self.window_seconds = window_seconds
+        self._ports: dict[int, int] = {}
+        self._attempts: dict[int, int] = {}
+        self._sources: dict[int, int] = {}
+
+        by_pair: dict[tuple, list[NetworkFlow]] = defaultdict(list)
+        by_service: dict[tuple, list[NetworkFlow]] = defaultdict(list)
+        by_destination: dict[str, list[NetworkFlow]] = defaultdict(list)
         for f in flows:
-            pair = (f.source_ip, f.destination_ip)
-            self.dst_sources[f.destination_ip].add(f.source_ip)
+            by_destination[f.destination_ip].append(f)
             if f.destination_port is not None:
-                self.pair_ports[pair].add(f.destination_port)
-                self.service_attempts[(f.source_ip, f.destination_ip, f.destination_port)] += 1
+                by_pair[(f.source_ip, f.destination_ip)].append(f)
+                by_service[(f.source_ip, f.destination_ip, f.destination_port)].append(f)
+
+        times = {id(f): f.start_time.timestamp() if f.start_time else 0.0 for f in flows}
+
+        def measure(groups, value_of, target: dict[int, int]) -> None:
+            for members in groups.values():
+                peaks = window_peaks(
+                    [times[id(f)] for f in members], [value_of(f) for f in members], window_seconds
+                )
+                target.update(zip(map(id, members), peaks))
+
+        measure(by_pair, lambda f: f.destination_port, self._ports)
+        measure(by_service, id, self._attempts)  # każda próba liczy się osobno
+        measure(by_destination, lambda f: f.source_ip, self._sources)
+
+    @classmethod
+    def from_params(
+        cls,
+        flows: Sequence[NetworkFlow],
+        params: dict[str, float],
+        context: Sequence[NetworkFlow] | None = None,
+    ) -> "FlowBatchStats":
+        """Statystyki dla `flows`, liczone razem z `context` (np. flow z poprzedniej partii)."""
+        if context:
+            known = {id(f) for f in context}
+            flows = [*context, *(f for f in flows if id(f) not in known)]
+        return cls(
+            flows,
+            int(params.get("small_flow_packets", 3)),
+            float(params.get("time_window_seconds", DEFAULT_WINDOW_SECONDS)),
+        )
+
+    def ports_in_window(self, flow: NetworkFlow) -> int:
+        return self._ports.get(id(flow), 0)
+
+    def attempts_in_window(self, flow: NetworkFlow) -> int:
+        return self._attempts.get(id(flow), 0)
+
+    def sources_in_window(self, flow: NetworkFlow) -> int:
+        return self._sources.get(id(flow), 0)
 
     def is_small(self, flow: NetworkFlow) -> bool:
         return (flow.packet_count or 0) <= self.small_flow_packets
 
     def classify(self, flow: NetworkFlow, params: dict[str, float]) -> tuple[AnomalyType, float] | None:
-        pair = (flow.source_ip, flow.destination_ip)
-        service = (flow.source_ip, flow.destination_ip, flow.destination_port)
         has_port = flow.destination_port is not None
         checks = [
             # wiele różnych portów na jednym hoście, krótkie flow
             (AnomalyType.PORT_SCAN, has_port and self.is_small(flow),
-             len(self.pair_ports[pair]) / params["port_scan_min_ports"]),
+             self.ports_in_window(flow) / params["port_scan_min_ports"]),
 
             # wiele połączeń na ten sam host:port z jednego źródła
             (AnomalyType.BRUTE_FORCE, has_port,
-             self.service_attempts.get(service, 0) / params["brute_force_min_attempts"]),
+             self.attempts_in_window(flow) / params["brute_force_min_attempts"]),
 
             # wiele różnych źródeł na jeden host docelowy
             (AnomalyType.DDOS, True,
-             len(self.dst_sources[flow.destination_ip]) / params["ddos_min_sources"])
+             self.sources_in_window(flow) / params["ddos_min_sources"])
         ]
         for anomaly_type, applies, ratio in checks:
             if applies and ratio >= 1.0:

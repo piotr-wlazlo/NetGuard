@@ -122,3 +122,8 @@ i resetują konfigurację, więc wymaga to jawnego potwierdzenia `E2E_ALLOW_DEST
 - **„Brak zależności frontendu”**: `cd ../frontend && npm install`.
 - **Test nie przeszedł**: `npm run report` otwiera raport z zrzutem ekranu, wideo i śladem (Trace Viewer) krok po kroku.
 - **Inne przeglądarki**: `npx playwright install firefox webkit` i odkomentuj projekty w `playwright.config.ts`.
+
+## Logowanie
+
+Testy i `codegen` logują się automatycznie jako `admin` (`support/auth.ts`, hasło z `NETGUARD_ADMIN_PASSWORD`
+albo domyślne), więc nie trzeba przeklikiwać formularza. Przy `npm run stack` zaloguj się ręcznie.

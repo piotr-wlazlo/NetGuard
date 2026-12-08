@@ -90,3 +90,10 @@ export interface PcapJob {
   finished_at: string | null
   duration_ms: number | null
 }
+
+export interface LoginResponse {
+  token: string
+  username: string
+  role: 'admin' | 'operator'
+  expires_at: string
+}

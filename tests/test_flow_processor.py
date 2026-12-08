@@ -58,6 +58,28 @@ def test_idle_timeout():
     assert flows[1].start_time == datetime.fromisoformat("2026-01-01T12:01:11+00:00")
     assert flows[1].end_time == datetime.fromisoformat("2026-01-01T12:01:11+00:00")
 
+def test_expiry_keeps_active_flows_and_creation_order():
+    def packet(source_port, second):
+        return {
+            "source_type": "pcap",
+            "source_name": "test.pcap",
+            "source_ip": "192.168.1.10",
+            "source_port": source_port,
+            "destination_ip": "192.168.1.20",
+            "destination_port": 80,
+            "protocol": "TCP",
+            "timestamp": f"2026-01-01T12:{second // 60:02d}:{second % 60:02d}+00:00",
+            "packet_length": 100
+        }
+
+    # 1, 2 i 3 powstają po kolei; 1 odzywa się po 2, a 3 pozostaje aktywne dłużej
+    packets = [packet(1, 0), packet(2, 1), packet(3, 2), packet(1, 5), packet(3, 50), packet(4, 100)]
+    flows = extract_flow(packets, idle_timeout=60)
+
+    # w 100. sekundzie wygasają 1 i 2 (w kolejności utworzenia, choć 2 milczy dłużej)
+    assert [next(flows).source_port, next(flows).source_port] == [1, 2]
+    assert [flow.source_port for flow in flows] == [3, 4]
+
 def test_packets_out_of_order():
     first_packet = {
         "source_type": "pcap",

@@ -3,11 +3,16 @@ import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 import { App } from '../App'
+import { setSession } from '../api/session'
+import type { Session } from '../api/session'
 import { ToastProvider } from '../components/Toast'
 import type { Alert } from '../api/types'
 
-/** Renderuje całą aplikację pod wskazanym adresem, z czystym cache zapytań. */
-export function renderApp(route = '/') {
+export const adminSession: Session = { token: 'test-token', username: 'admin', role: 'admin' }
+
+/** Renderuje całą aplikację pod wskazanym adresem, z czystym cache zapytań, domyślnie jako administrator. */
+export function renderApp(route = '/', { session = adminSession }: { session?: Session | null } = {}) {
+  setSession(session)
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
