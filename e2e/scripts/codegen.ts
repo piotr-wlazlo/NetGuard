@@ -12,7 +12,7 @@
  */
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { join, relative } from 'node:path'
@@ -20,6 +20,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 import type { ServerSpec } from '../stack/servers'
 import { API_PORT, E2E_DIR, UI_PORT, UI_URL, assertPrerequisites, backendServer, frontendServer } from '../stack/servers'
+import { authState, login } from '../support/auth'
 import { FlowBuilder } from '../support/flow-builder'
 import { adaptRecording } from './adapt-recording'
 
@@ -92,7 +93,7 @@ async function startServer(spec: ServerSpec): Promise<void> {
   throw new Error(`Serwer „${spec.name}” nie odpowiedział pod ${spec.url} w ciągu 90 s.`)
 }
 
-async function seedAlerts(): Promise<void> {
+async function seedAlerts(token: string): Promise<void> {
   const traffic = [
     new FlowBuilder().portScan(150),
     new FlowBuilder().from('203.0.113.9').to('10.0.0.22').bruteForce(40),
@@ -100,7 +101,7 @@ async function seedAlerts(): Promise<void> {
   for (const flows of traffic) {
     const response = await fetch(`${UI_URL}/api/v1/analysis/flows?method=rules`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ flows }),
     })
     if (!response.ok) throw new Error(`Nie udało się zasiać danych: ${response.status} ${await response.text()}`)
@@ -120,7 +121,9 @@ async function main(): Promise<void> {
   console.log('Uruchamiam backend testowy (SQLite) i frontend…')
   await startServer(backendServer())
   await startServer(frontendServer())
-  if (has('--seed')) await seedAlerts()
+  const session = await login(UI_URL)
+  if (has('--seed')) await seedAlerts(session.token)
+  console.log('Logowanie ręczne (npm run stack): admin / netguard-admin albo operator / netguard-operator')
   console.log(`Aplikacja działa: ${UI_URL}${has('--seed') ? ' (z 2 zasianymi alertami)' : ' (pusta baza)'}`)
 
   if (has('--check')) {
@@ -150,6 +153,11 @@ async function main(): Promise<void> {
     ].join('\n'),
   )
 
+  // nagrywamy jako zalogowany administrator, więc ekran logowania nie trafia do nagrania
+  const authFile = join(E2E_DIR, '.tmp', 'codegen-auth.json')
+  mkdirSync(join(E2E_DIR, '.tmp'), { recursive: true })
+  writeFileSync(authFile, JSON.stringify(authState(UI_URL, session)))
+
   const cli = createRequire(import.meta.url).resolve('@playwright/test/cli')
   const codegen = spawn(
     process.execPath,
@@ -162,6 +170,7 @@ async function main(): Promise<void> {
       '--timezone=Europe/Warsaw',
       '--color-scheme=light',
       '--target=playwright-test',
+      `--load-storage=${authFile}`,
       ...(userChoseOutput ? [] : [`--output=${output}`]),
       ...codegenArgs,
       UI_URL,

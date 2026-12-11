@@ -28,6 +28,7 @@ def session(db_engine):
 def client(db_engine):
     from fastapi.testclient import TestClient
     from netguard.api import dependencies
+    from netguard.api.auth import User, issue_token
     from netguard.api.main import app
     from netguard.services import DetectionService
     from netguard.services.alert_service import AlertService
@@ -45,6 +46,7 @@ def client(db_engine):
         dependencies.get_session: override_get_session,
     }
     with TestClient(app) as test_client:
+        test_client.headers["Authorization"] = f"Bearer {issue_token(User('admin', 'admin'))[0]}"
         yield test_client
     app.dependency_overrides = {}
 

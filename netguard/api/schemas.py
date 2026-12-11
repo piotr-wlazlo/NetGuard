@@ -145,3 +145,4 @@ class PcapJobOut(BaseModel):
     started_at: str | None = None
     finished_at: str | None = None
     duration_ms: int | None = None
+    first_alert_ms: int | None = None

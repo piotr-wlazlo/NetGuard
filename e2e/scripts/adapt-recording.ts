@@ -17,6 +17,9 @@ export function adaptRecording(code: string, { uiUrl, seeded }: AdaptOptions): s
   const adapted = code
     .replace(/from\s+(['"])@playwright\/test\1/, "from '../support/fixtures'")
     .replace(new RegExp(`(['"\`])${escapeRegExp(uiUrl)}/?`, 'g'), '$1/')
+    // sesję logowania daje fixture, więc usuwamy odwołanie do pliku z tokenem użytego przy nagrywaniu
+    .replace(/^\s*storageState:\s*(['"]).*?\1,?\n/m, '')
+    .replace(/^test\.use\(\{\s*\}\);?\n/m, '')
 
   const header = [
     '// Nagranie z codegen. Zanim je zacommitujesz:',

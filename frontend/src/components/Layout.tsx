@@ -1,9 +1,11 @@
 import { NavLink, Outlet } from 'react-router-dom'
 
 import { useAlerts, useHealth } from '../api/hooks'
+import { setSession, useSession } from '../api/session'
 import { Icon } from './icons'
 
 export function Layout() {
+  const session = useSession()
   const health = useHealth()
   const alerts = useAlerts()
 
@@ -43,6 +45,14 @@ export function Layout() {
           <span className="health" data-state={healthState} role="status">
             {healthLabel}
           </span>
+          {session && (
+            <span className="account">
+              {session.username === 'admin' ? 'Administrator' : 'Operator'}
+              <button type="button" className="logout" onClick={() => setSession(null)}>
+                Wyloguj
+              </button>
+            </span>
+          )}
           <span className="version">NetGuard 0.1 · prototyp</span>
         </div>
       </aside>

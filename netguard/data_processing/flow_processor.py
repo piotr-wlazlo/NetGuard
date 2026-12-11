@@ -1,4 +1,6 @@
+from collections import OrderedDict
 from datetime import datetime
+from itertools import count
 
 from netguard.model import NetworkFlow
 
@@ -12,6 +14,11 @@ def extract_flow(packets, idle_timeout=60):
         raise ValueError("Idle timeout must be greater than zero.")
 
     flows = {}
+    # Klucze otwartych flow ułożone od najdawniej aktywnego, z numerem utworzenia jako wartością.
+    # Pakiety przychodzą posortowane po czasie, więc przeterminowane flow są zawsze na początku
+    # i nie trzeba przy każdym pakiecie przeglądać wszystkich otwartych.
+    by_activity = OrderedDict()
+    sequence = count()
     latest_timestamp = None
 
     for packet in packets:
@@ -27,15 +34,18 @@ def extract_flow(packets, idle_timeout=60):
 
         latest_timestamp = timestamp
 
-        expired_keys = []
+        expired = []
 
-        for key, flow in flows.items():
-            idle_time = (timestamp - flow["end_time"]).total_seconds()
+        while by_activity:
+            oldest = next(iter(by_activity))
 
-            if idle_time > idle_timeout:
-                expired_keys.append(key)
+            if (timestamp - flows[oldest]["end_time"]).total_seconds() <= idle_timeout:
+                break
 
-        for key in expired_keys:
+            expired.append((by_activity.pop(oldest), oldest))
+
+        # flow przeterminowane w tym samym momencie wychodzą w kolejności utworzenia
+        for _, key in sorted(expired):
             yield finish_flow(flows.pop(key))
 
         source = (packet["source_ip"], packet["source_port"])
@@ -64,6 +74,9 @@ def extract_flow(packets, idle_timeout=60):
                 "end_time": timestamp,
                 "duration_ms": 0
             }
+            by_activity[key] = next(sequence)
+        else:
+            by_activity.move_to_end(key)
 
         flow = flows[key]
         flow["packet_count"] += 1

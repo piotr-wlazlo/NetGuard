@@ -1,3 +1,4 @@
+import logging
 import os
 from typing import Annotated, Literal
 
@@ -11,6 +12,8 @@ from netguard.services.pcap_service import InvalidPcapError, PcapService, PcapTo
 from netguard.services import DetectionService
 from netguard.services.alert_service import AlertService
 
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/api/v1/analysis",
@@ -89,14 +92,17 @@ def upload_pcap(
     try:
         path, size = save_upload(file.file)
     except PcapTooLargeError as error:
+        log.warning("pcap rejected (too large): file=%r", file.filename)
         raise HTTPException(413, str(error)) from error
     except InvalidPcapError as error:
+        log.warning("pcap rejected (not a capture file): file=%r", file.filename)
         raise HTTPException(422, str(error)) from error
 
     filename = file.filename or "upload.pcap"
     try:
         job = service.create_job(filename=filename, size_bytes=size, method=method)
     except RedisError as error:
+        log.error("redis unavailable, pcap import refused: %s", error)
         os.remove(path)
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Redis jest niedostępny.") from error
 
@@ -110,6 +116,7 @@ def get_pcap_job(job_id: str, service: PcapServiceDep):
     try:
         job = service.get_job(job_id)
     except RedisError as error:
+        log.error("redis unavailable, cannot read job status: %s", error)
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Redis jest niedostępny.") from error
     if job is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Zadanie {job_id} nie istnieje albo wygasło.")

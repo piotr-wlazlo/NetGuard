@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { ApiError } from '../api/client'
 import { useDeleteAlert, useSetAlertStatus } from '../api/hooks'
+import { useIsAdmin } from '../api/session'
 import type { AlertStatus } from '../api/types'
 import { STATUSES } from '../lib/alerts'
 import type { AlertView } from '../lib/alerts'
@@ -29,6 +30,7 @@ export function AlertDrawer({ id, view, loading, onClose }: AlertDrawerProps) {
   const setStatus = useSetAlertStatus()
   const remove = useDeleteAlert()
   const toast = useToast()
+  const isAdmin = useIsAdmin()
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   function changeStatus(status: AlertStatus) {
@@ -152,9 +154,13 @@ export function AlertDrawer({ id, view, loading, onClose }: AlertDrawerProps) {
 
               <section>
                 <h4 className="section-title">Zarządzanie</h4>
-                <button type="button" className="btn btn-danger" onClick={() => setConfirmingDelete(true)}>
-                  <Icon name="trash" size={16} /> Usuń alert
-                </button>
+                {isAdmin ? (
+                  <button type="button" className="btn btn-danger" onClick={() => setConfirmingDelete(true)}>
+                    <Icon name="trash" size={16} /> Usuń alert
+                  </button>
+                ) : (
+                  <p className="hint">Usuwanie alertów wymaga roli administratora.</p>
+                )}
               </section>
             </>
           )}

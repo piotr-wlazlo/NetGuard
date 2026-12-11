@@ -18,9 +18,9 @@ ANOMALY_TYPES = (
 def feature_matrix(flows: Sequence[NetworkFlow], stats: FlowBatchStats) -> np.ndarray:
     return np.array([
         [
-            math.log1p(len(stats.pair_ports[(f.source_ip, f.destination_ip)])),
-            math.log1p(stats.service_attempts[(f.source_ip, f.destination_ip, f.destination_port)]),
-            math.log1p(len(stats.dst_sources[f.destination_ip]))
+            math.log1p(stats.ports_in_window(f)),
+            math.log1p(stats.attempts_in_window(f)),
+            math.log1p(stats.sources_in_window(f))
         ]
         for f in flows
     ])
@@ -38,7 +38,7 @@ class StatisticalDetector:
         if len(flows) < int(self.params["min_flows"]):
             return []
 
-        stats = FlowBatchStats(context or flows, int(self.params["small_flow_packets"]))
+        stats = FlowBatchStats.from_params(flows, self.params, context)
         z_threshold = self.params["z_threshold"]
         matrix = feature_matrix(flows, stats)
         medians = np.median(matrix, axis=0)

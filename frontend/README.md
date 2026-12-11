@@ -36,6 +36,11 @@ cp .env.example .env.local     # Vite nie czyta pliku .env.example, tylko .env i
 | `npm test` | testy jednostkowe i komponentów (Vitest, Testing Library) |
 | `npm run typecheck` | sam `tsc --noEmit` |
 
+## Logowanie
+
+Aplikacja wymaga zalogowania (konta `admin` i `operator`, hasła w głównym README). Token trzymany jest w
+`localStorage`; po odpowiedzi 401 wraca ekran logowania. Operator nie widzi akcji administratora.
+
 ## Widoki i wymagania, które realizują
 
 | Widok | Co robi | Wymaganie | Endpointy |
@@ -74,7 +79,7 @@ Oprawa w barwach ŁKS Łódź (czerwień, biel, czerń), tokeny w [src/styles/to
 - **Import PCAP nie ma endpointu.** Skrypt `python -m netguard.main` zapisuje detekcje, ale nie tworzy alertów
   (`AlertService.generate` jest wołany tylko z `POST /analysis/flows`), więc jego wyniki nie pojawią się w UI.
   Stąd generator scenariuszy na stronie Analiza.
-- **API nie tworzy tabel przy starcie** (`init_db()` jest tylko w skryptach), nie ma CORS ani uwierzytelniania.
+- **API nie tworzy tabel przy starcie** (`init_db()` jest tylko w skryptach) i nie ma CORS.
 - Backend nie pilnuje przejść statusów alertu (dowolny status → dowolny); UI pozwala na każdą zmianę.
 
 ## Struktura

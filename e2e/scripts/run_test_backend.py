@@ -23,6 +23,8 @@ for leftover in (db_path, Path(f"{db_path}-journal")):
 # DATABASE_URL musi być ustawiony PRZED importem netguard.db (silnik powstaje przy imporcie)
 os.environ["DATABASE_URL"] = f"sqlite:///{db_path.as_posix()}"
 sys.path.insert(0, str(REPO_DIR))
+# dziennik żądań zalałby wyjście testów; pełne logi: LOG_LEVEL=INFO npm test
+os.environ.setdefault("LOG_LEVEL", "WARNING")
 
 from netguard.db import init_db  # noqa: E402
 

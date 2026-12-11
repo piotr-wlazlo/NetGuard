@@ -5,6 +5,7 @@ from netguard.model.detection_config import DetectionConfig
 DEFAULT_PARAMETERS: dict[str, dict[str, float]] = {
     "common": {
         "batch_size": 5000,
+        "time_window_seconds": 60,
         "small_flow_packets": 3,
         "port_scan_min_ports": 100,
         "ddos_min_sources": 200,

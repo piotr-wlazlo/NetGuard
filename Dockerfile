@@ -23,5 +23,7 @@ USER netguard
 
 EXPOSE 8000
 
-# Liczbę procesów roboczych ustawia zmienna WEB_CONCURRENCY (domyślnie 1)
-CMD ["uvicorn", "netguard.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Liczbę procesów roboczych ustawia zmienna WEB_CONCURRENCY (domyślnie 1).
+# Klucz do podpisywania tokenów musi być wspólny dla procesów: bez NETGUARD_SECRET_KEY losujemy go przy starcie.
+# Dziennik żądań prowadzi aplikacja (z identyfikatorem i użytkownikiem), więc dziennik uvicorna jest wyłączony.
+CMD ["sh", "-c", "export NETGUARD_SECRET_KEY=\"${NETGUARD_SECRET_KEY:-$(python -c 'import secrets; print(secrets.token_hex(32))')}\"; exec uvicorn netguard.api.main:app --host 0.0.0.0 --port 8000 --no-access-log"]
